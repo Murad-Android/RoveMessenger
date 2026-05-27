@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.env
+
+# Database
+*.db
+
+# Secrets
+.flask_secret
+.server_key
+ssl_cert.pem
+ssl_key.pem
+
+# Logs
+*.log
+
+# Uploads (user data)
+uploads/
+stickers/admin/
+stickers/common/
+stickers/danil/
+stickers/elitmurz/
+stickers/LizaRedko/
+stickers/murad/
+stickers/Test/
+
+# IDE
+.vscode/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Corp subfolder (separate project)
+corp/
+
+# Archives
+*.zip
