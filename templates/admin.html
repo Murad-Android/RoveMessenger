@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Админ-панель — Rove</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .tab-btn.active {
+            background: #1e3a5f;
+            color: white;
+        }
+
+        .stat-card {
+            transition: transform 0.2s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .badge-pending {
+            background: #fbbf24;
+            color: #78350f;
+        }
+
+        .badge-resolved {
+            background: #34d399;
+            color: #064e3b;
+        }
+
+        .badge-ban {
+            background: #f87171;
+            color: #7f1d1d;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-blue-900 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <i class="fas fa-shield-alt text-2xl"></i>
+                <h1 class="text-xl font-bold">Админ-панель Rove</h1>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span class="text-blue-200"><i class="fas fa-user mr-1"></i>{{ username }}</span>
+                <a href="/chat.html" class="bg-blue-800 hover:bg-blue-700 px-3 py-1 rounded text-sm transition">
+                    <i class="fas fa-comment mr-1"></i>В чат
+                </a>
+                <button onclick="logout()" class="bg-blue-950 hover:bg-blue-800 px-3 py-1 rounded text-sm transition">
+                    <i class="fas fa-sign-out-alt mr-1"></i>Выход
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto px-4 py-6">
+        <!-- Stats -->
+        <div id="statsRow" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6"></div>
+
+        <!-- Tabs -->
+        <div class="flex space-x-2 mb-6">
+            <button class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium transition" data-tab="users">
+                <i class="fas fa-users mr-1"></i>Пользователи
+            </button>
+            <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-gray-200 hover:bg-gray-300 transition"
+                data-tab="reports">
+                <i class="fas fa-flag mr-1"></i>Жалобы <span id="reportsBadge"
+                    class="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-red-500 text-white hidden">0</span>
+            </button>
+            <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-gray-200 hover:bg-gray-300 transition"
+                data-tab="groups">
+                <i class="fas fa-layer-group mr-1"></i>Группы
+            </button>
+            <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-gray-200 hover:bg-gray-300 transition"
+                data-tab="settings">
+                <i class="fas fa-cog mr-1"></i>Настройки
+            </button>
+        </div>
+
+        <!-- Tab content -->
+        <div id="tabUsers" class="tab-content">
+            <div class="bg-white rounded-xl shadow p-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold">Пользователи</h2>
+                    <input id="userSearch" type="text" placeholder="Поиск..."
+                        class="px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-900 w-64">
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left">Пользователь</th>
+                                <th class="px-4 py-3 text-left">Телефон</th>
+                                <th class="px-4 py-3 text-left">Статус</th>
+                                <th class="px-4 py-3 text-left">Регистрация</th>
+                                <th class="px-4 py-3 text-left">Последняя активность</th>
+                                <th class="px-4 py-3 text-right">Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tabReports" class="tab-content hidden">
+            <div class="bg-white rounded-xl shadow p-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold">Жалобы</h2>
+                    <select id="reportFilter"
+                        class="px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-900">
+                        <option value="">Все</option>
+                        <option value="pending" selected>Ожидающие</option>
+                        <option value="resolved">Решённые</option>
+                        <option value="ban">Бан</option>
+                    </select>
+                </div>
+                <div id="reportsList" class="space-y-3"></div>
+            </div>
+        </div>
+
+        <div id="tabGroups" class="tab-content hidden">
+            <div class="bg-white rounded-xl shadow p-4">
+                <h2 class="text-lg font-semibold mb-4">Группы и каналы</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left">ID</th>
+                                <th class="px-4 py-3 text-left">Название</th>
+                                <th class="px-4 py-3 text-left">Создатель</th>
+                                <th class="px-4 py-3 text-left">Участников</th>
+                                <th class="px-4 py-3 text-left">Сообщений</th>
+                                <th class="px-4 py-3 text-right">Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody id="groupsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings tab -->
+        <div id="tabSettings" class="tab-content hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+                <!-- General -->
+                <div class="bg-white rounded-xl shadow p-6">
+                    <h2 class="text-lg font-semibold mb-4"><i class="fas fa-sliders-h text-blue-900 mr-2"></i>Общие
+                    </h2>
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="font-medium text-sm">Регистрация</p>
+                                <p class="text-xs text-gray-500">Разрешить новым пользователям регистрироваться</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="setRegEnabled" class="sr-only peer">
+                                <div
+                                    class="w-11 h-6 bg-gray-200 peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-900">
+                                </div>
+                            </label>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Часовой пояс</label>
+                            <select id="setTimezone"
+                                class="w-full px-3 py-2 border border-gray-200 rounded-lg focus:border-blue-900 outline-none text-sm">
+                                <option value="Europe/Moscow">Москва (UTC+3)</option>
+                                <option value="Europe/Kaliningrad">Калининград (UTC+2)</option>
+                                <option value="Asia/Yekaterinburg">Екатеринбург (UTC+5)</option>
+                                <option value="Asia/Omsk">Омск (UTC+6)</option>
+                                <option value="Asia/Krasnoyarsk">Красноярск (UTC+7)</option>
+                                <option value="Asia/Irkutsk">Иркутск (UTC+8)</option>
+                                <option value="Asia/Yakutsk">Якутск (UTC+9)</option>
+                                <option value="Asia/Vladivostok">Владивосток (UTC+10)</option>
+                                <option value="Asia/Magadan">Магадан (UTC+11)</option>
+                                <option value="Asia/Kamchatka">Камчатка (UTC+12)</option>
+                                <option value="Europe/Minsk">Минск (UTC+3)</option>
+                                <option value="Asia/Almaty">Алматы (UTC+6)</option>
+                                <option value="Asia/Tashkent">Ташкент (UTC+5)</option>
+                            </select>
+                            <p class="text-xs text-gray-500 mt-1" id="currentTimePreview"></p>
+                        </div>
+                        <button onclick="saveGeneralSettings()"
+                            class="w-full px-4 py-2 bg-blue-900 text-white rounded-lg hover:bg-blue-800 text-sm font-medium">
+                            Сохранить
+                        </button>
+                    </div>
+                </div>
+
+                <!-- LDAP -->
+                <div class="bg-white rounded-xl shadow p-6 lg:col-span-2">
+                    <h2 class="text-lg font-semibold mb-4"><i
+                            class="fas fa-network-wired text-blue-500 mr-2"></i>Настройки LDAP</h2>
+                    <p class="text-sm text-gray-500 mb-4">Интеграция с Active Directory</p>
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="font-medium text-sm">Включить LDAP авторизацию</p>
+                                <p class="text-xs text-gray-500">Пользователи смогут входить через AD</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="ldapEnabled" class="sr-only peer">
+                                <div
+                                    class="w-11 h-6 bg-gray-200 peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600">
+                                </div>
+                            </label>
+                        </div>
+
+                        <div id="ldapFields" class="space-y-3">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-600 mb-1">Сервер</label>
+                                    <input type="text" id="ldapServer" placeholder="ldap://dc.domain.local"
+                                        class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-blue-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-600 mb-1">Порт</label>
+                                    <input type="number" id="ldapPort" value="389"
+                                        class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-blue-500 outline-none">
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="checkbox" id="ldapSSL" class="w-4 h-4 text-blue-500 rounded">
+                                <label for="ldapSSL" class="text-sm text-gray-700">Использовать SSL</label>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">Домен</label>
+                                <input type="text" id="ldapDomain" placeholder="domain.local"
+                                    class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">Base DN</label>
+                                <input type="text" id="ldapBaseDN" placeholder="DC=domain,DC=local"
+                                    class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">Bind User</label>
+                                <input type="text" id="ldapBindUser" placeholder="admin@domain.local"
+                                    class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">Bind Password</label>
+                                <input type="password" id="ldapBindPassword"
+                                    placeholder="Оставьте пустым, чтобы не менять"
+                                    class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">User Filter</label>
+                                <input type="text" id="ldapUserFilter" value="(sAMAccountName={username})"
+                                    class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-blue-500 outline-none">
+                            </div>
+                            <div class="p-3 bg-blue-50 rounded-lg">
+                                <label class="block text-xs font-medium text-gray-700 mb-1"><i
+                                        class="fas fa-filter mr-1 text-blue-500"></i>Группа для синхронизации</label>
+                                <input type="text" id="ldapSyncGroup"
+                                    placeholder="CN=MessengerUsers,OU=Groups,DC=domain,DC=local"
+                                    class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-blue-500 outline-none">
+                                <p class="text-xs text-gray-500 mt-1">Если указано — синхронизируются только члены этой
+                                    группы</p>
+                            </div>
+
+                            <h3 class="font-medium text-gray-800 pt-3 border-t text-sm">Маппинг атрибутов</h3>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div><label class="block text-xs text-gray-500 mb-1">Имя</label><input type="text"
+                                        id="ldapAttrFirstname" value="givenName"
+                                        class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"></div>
+                                <div><label class="block text-xs text-gray-500 mb-1">Фамилия</label><input type="text"
+                                        id="ldapAttrLastname" value="sn"
+                                        class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"></div>
+                                <div><label class="block text-xs text-gray-500 mb-1">Email</label><input type="text"
+                                        id="ldapAttrEmail" value="mail"
+                                        class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"></div>
+                                <div><label class="block text-xs text-gray-500 mb-1">Телефон</label><input type="text"
+                                        id="ldapAttrPhone" value="telephoneNumber"
+                                        class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"></div>
+                                <div><label class="block text-xs text-gray-500 mb-1">Отдел</label><input type="text"
+                                        id="ldapAttrDepartment" value="department"
+                                        class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"></div>
+                                <div><label class="block text-xs text-gray-500 mb-1">Должность</label><input type="text"
+                                        id="ldapAttrPosition" value="title"
+                                        class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"></div>
+                            </div>
+                        </div>
+
+                        <button onclick="saveLdapSettings()"
+                            class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium">
+                            Сохранить LDAP
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Ban modal -->
+    <div id="banModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+        style="display:none">
+        <div class="bg-white rounded-lg p-6 w-96">
+            <h3 class="text-lg font-semibold mb-4">Заблокировать пользователя</h3>
+            <p class="text-sm text-gray-500 mb-2">Пользователь: <span id="banUsername" class="font-semibold"></span></p>
+            <textarea id="banReason" placeholder="Причина блокировки..."
+                class="w-full p-2 mb-3 border rounded h-20 resize-none focus:outline-none focus:ring-2 focus:ring-blue-900"></textarea>
+            <div class="flex justify-between">
+                <button onclick="document.getElementById('banModal').style.display='none'"
+                    class="text-gray-500 hover:text-gray-700">Отмена</button>
+                <button id="confirmBan"
+                    class="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600">Заблокировать</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resolve report modal -->
+    <div id="resolveModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+        style="display:none">
+        <div class="bg-white rounded-lg p-6 w-96">
+            <h3 class="text-lg font-semibold mb-4">Решение по жалобе</h3>
+            <p class="text-sm text-gray-500 mb-2">Жалоба #<span id="resolveId"></span></p>
+            <textarea id="resolveComment" placeholder="Комментарий..."
+                class="w-full p-2 mb-3 border rounded h-20 resize-none focus:outline-none focus:ring-2 focus:ring-blue-900"></textarea>
+            <div class="flex justify-between">
+                <button onclick="document.getElementById('resolveModal').style.display='none'"
+                    class="text-gray-500 hover:text-gray-700">Отмена</button>
+                <div class="space-x-2">
+                    <button onclick="resolveReport('resolved')"
+                        class="bg-green-500 text-white px-3 py-2 rounded text-sm hover:bg-green-600">Решено</button>
+                    <button onclick="resolveReport('ban')"
+                        class="bg-red-500 text-white px-3 py-2 rounded text-sm hover:bg-red-600">Забанить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allUsers = [];
+        let currentBanUser = null;
+        let currentResolveId = null;
+
+        // ─── Tabs ───
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.classList.add('bg-gray-200'); });
+                btn.classList.add('active'); btn.classList.remove('bg-gray-200');
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+                const tab = btn.dataset.tab;
+                document.getElementById('tab' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.remove('hidden');
+                if (tab === 'users') loadUsers();
+                if (tab === 'reports') loadReports();
+                if (tab === 'groups') loadGroups();
+                if (tab === 'settings') loadSettings();
+            });
+        });
+
+        // ─── Stats ───
+        async function loadStats() {
+            const res = await fetch('/api/admin/stats');
+            const s = await res.json();
+            document.getElementById('statsRow').innerHTML = `
+        <div class="stat-card bg-white rounded-xl shadow p-4 text-center">
+            <p class="text-2xl font-bold text-blue-900">${s.total_users}</p><p class="text-xs text-gray-500">Пользователей</p>
+        </div>
+        <div class="stat-card bg-white rounded-xl shadow p-4 text-center">
+            <p class="text-2xl font-bold text-red-500">${s.banned_users}</p><p class="text-xs text-gray-500">Заблокировано</p>
+        </div>
+        <div class="stat-card bg-white rounded-xl shadow p-4 text-center">
+            <p class="text-2xl font-bold text-blue-500">${s.total_messages}</p><p class="text-xs text-gray-500">Сообщений</p>
+        </div>
+        <div class="stat-card bg-white rounded-xl shadow p-4 text-center">
+            <p class="text-2xl font-bold text-green-500">${s.total_groups}</p><p class="text-xs text-gray-500">Групп</p>
+        </div>
+        <div class="stat-card bg-white rounded-xl shadow p-4 text-center">
+            <p class="text-2xl font-bold text-orange-500">${s.pending_reports}</p><p class="text-xs text-gray-500">Жалоб (ожид.)</p>
+        </div>
+        <div class="stat-card bg-white rounded-xl shadow p-4 text-center">
+            <p class="text-2xl font-bold text-gray-500">${s.total_reports}</p><p class="text-xs text-gray-500">Жалоб (всего)</p>
+        </div>`;
+            const badge = document.getElementById('reportsBadge');
+            if (s.pending_reports > 0) { badge.textContent = s.pending_reports; badge.classList.remove('hidden'); }
+            else { badge.classList.add('hidden'); }
+        }
+
+        // ─── Users ───
+        async function loadUsers() {
+            const res = await fetch('/api/admin/users');
+            allUsers = await res.json();
+            renderUsers(allUsers);
+        }
+
+        function renderUsers(users) {
+            const tbody = document.getElementById('usersTable');
+            tbody.innerHTML = users.map(u => `
+        <tr class="border-t hover:bg-gray-50">
+            <td class="px-4 py-3">
+                <div class="flex items-center space-x-2">
+                    <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-900 font-bold text-xs">
+                        ${(u.full_name || u.username || '?')[0].toUpperCase()}
+                    </div>
+                    <div>
+                        <p class="font-medium">${u.username}</p>
+                        <p class="text-xs text-gray-400">${u.full_name || ''}</p>
+                    </div>
+                </div>
+            </td>
+            <td class="px-4 py-3 text-gray-600">${u.phone || '—'}</td>
+            <td class="px-4 py-3">
+                ${u.is_banned ? '<span class="px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-700">Заблокирован</span>' :
+                    u.is_admin ? '<span class="px-2 py-0.5 rounded-full text-xs bg-blue-100 text-blue-900">Админ</span>' :
+                        '<span class="px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-700">Активен</span>'}
+            </td>
+            <td class="px-4 py-3 text-gray-500 text-xs">${formatDate(u.created_at)}</td>
+            <td class="px-4 py-3 text-gray-500 text-xs">${formatDate(u.last_active)}</td>
+            <td class="px-4 py-3 text-right space-x-1">
+                ${u.is_banned ?
+                    `<button onclick="unbanUser('${u.username}')" class="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200">Разбан</button>` :
+                    `<button onclick="showBanModal('${u.username}')" class="px-2 py-1 text-xs bg-red-100 text-red-700 rounded hover:bg-red-200">Бан</button>`}
+                ${u.is_admin ?
+                    `<button onclick="toggleAdmin('${u.username}', false)" class="px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded hover:bg-gray-200">Снять админа</button>` :
+                    `<button onclick="toggleAdmin('${u.username}', true)" class="px-2 py-1 text-xs bg-blue-100 text-blue-900 rounded hover:bg-blue-200">Сделать админом</button>`}
+                <button onclick="deleteUser('${u.username}')" class="px-2 py-1 text-xs bg-red-50 text-red-500 rounded hover:bg-red-100">Удалить</button>
+            </td>
+        </tr>`).join('');
+        }
+
+        document.getElementById('userSearch').addEventListener('input', (e) => {
+            const q = e.target.value.toLowerCase();
+            renderUsers(allUsers.filter(u =>
+                (u.username || '').toLowerCase().includes(q) ||
+                (u.full_name || '').toLowerCase().includes(q) ||
+                (u.phone || '').includes(q)
+            ));
+        });
+
+        function showBanModal(username) {
+            currentBanUser = username;
+            document.getElementById('banUsername').textContent = username;
+            document.getElementById('banReason').value = '';
+            document.getElementById('banModal').style.display = 'flex';
+        }
+
+        document.getElementById('confirmBan').addEventListener('click', async () => {
+            const reason = document.getElementById('banReason').value.trim() || 'Нарушение правил';
+            await fetch(`/api/admin/users/${currentBanUser}/ban`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason })
+            });
+            document.getElementById('banModal').style.display = 'none';
+            loadUsers(); loadStats();
+        });
+
+        async function unbanUser(username) {
+            if (!confirm(`Разблокировать ${username}?`)) return;
+            await fetch(`/api/admin/users/${username}/unban`, { method: 'POST' });
+            loadUsers(); loadStats();
+        }
+
+        async function toggleAdmin(username, value) {
+            const action = value ? 'назначить админом' : 'снять права админа у';
+            if (!confirm(`${action} ${username}?`)) return;
+            await fetch(`/api/admin/users/${username}/set_admin`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ value })
+            });
+            loadUsers();
+        }
+
+        async function deleteUser(username) {
+            if (!confirm(`Удалить пользователя ${username}? Это действие необратимо.`)) return;
+            await fetch(`/api/admin/users/${username}/delete`, { method: 'POST' });
+            loadUsers(); loadStats();
+        }
+
+        // ─── Reports ───
+        async function loadReports() {
+            const filter = document.getElementById('reportFilter').value;
+            const res = await fetch(`/api/admin/reports${filter ? '?status=' + filter : ''}`);
+            const reports = await res.json();
+            const container = document.getElementById('reportsList');
+            if (reports.length === 0) {
+                container.innerHTML = '<p class="text-gray-400 text-center py-8">Нет жалоб</p>';
+                return;
+            }
+            container.innerHTML = reports.map(r => `
+        <div class="border rounded-lg p-4 hover:shadow transition">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="font-medium">Жалоба на <span class="text-blue-900">${r.reported_user}</span></p>
+                    <p class="text-sm text-gray-500">от ${r.reporter} · ${formatDate(r.created_at)}</p>
+                    <p class="mt-2 text-gray-700">${r.reason}</p>
+                    ${r.admin_comment ? `<p class="mt-1 text-sm text-gray-500 italic">Комментарий: ${r.admin_comment}</p>` : ''}
+                </div>
+                <div class="flex items-center space-x-2">
+                    <span class="px-2 py-0.5 rounded-full text-xs badge-${r.status}">${r.status === 'pending' ? 'Ожидает' : r.status === 'resolved' ? 'Решено' : 'Бан'
+                }</span>
+                    ${r.status === 'pending' ? `<button onclick="showResolveModal(${r.id})" class="px-3 py-1 text-xs bg-blue-100 text-blue-900 rounded hover:bg-blue-200">Решить</button>` : ''}
+                </div>
+            </div>
+        </div>`).join('');
+        }
+
+        document.getElementById('reportFilter').addEventListener('change', loadReports);
+
+        function showResolveModal(id) {
+            currentResolveId = id;
+            document.getElementById('resolveId').textContent = id;
+            document.getElementById('resolveComment').value = '';
+            document.getElementById('resolveModal').style.display = 'flex';
+        }
+
+        async function resolveReport(action) {
+            const comment = document.getElementById('resolveComment').value.trim();
+            await fetch(`/api/admin/reports/${currentResolveId}/resolve`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action, comment })
+            });
+            document.getElementById('resolveModal').style.display = 'none';
+            loadReports(); loadStats(); loadUsers();
+        }
+
+        // ─── Groups ───
+        async function loadGroups() {
+            const res = await fetch('/api/admin/groups');
+            const groups = await res.json();
+            document.getElementById('groupsTable').innerHTML = groups.map(g => `
+        <tr class="border-t hover:bg-gray-50">
+            <td class="px-4 py-3 text-gray-500">${g.group_id}</td>
+            <td class="px-4 py-3 font-medium">${g.group_name}</td>
+            <td class="px-4 py-3 text-gray-600">${g.creator}</td>
+            <td class="px-4 py-3">${g.member_count}</td>
+            <td class="px-4 py-3">${g.message_count}</td>
+            <td class="px-4 py-3 text-right">
+                <button onclick="deleteGroup(${g.group_id})" class="px-2 py-1 text-xs bg-red-100 text-red-700 rounded hover:bg-red-200">Удалить</button>
+            </td>
+        </tr>`).join('');
+        }
+
+        async function deleteGroup(id) {
+            if (!confirm('Удалить группу? Все сообщения будут удалены.')) return;
+            await fetch(`/api/admin/groups/${id}/delete`, { method: 'POST' });
+            loadGroups(); loadStats();
+        }
+
+        // ─── Utils ───
+        function formatDate(d) {
+            if (!d) return '—';
+            try {
+                const date = new Date(d);
+                return date.toLocaleDateString('ru-RU') + ' ' + date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+            } catch (e) { return d; }
+        }
+
+        async function logout() {
+            await fetch('/logout', { method: 'POST' });
+            window.location.href = '/';
+        }
+
+        // ─── Settings ───
+        async function loadSettings() {
+            try {
+                const s = await (await fetch('/api/admin/settings')).json();
+                document.getElementById('setRegEnabled').checked = (s.registration_enabled || 'true') === 'true';
+                document.getElementById('setTimezone').value = s.timezone || 'Europe/Moscow';
+                document.getElementById('ldapEnabled').checked = s.ldap_enabled === 'true';
+                document.getElementById('ldapServer').value = s.ldap_server || '';
+                document.getElementById('ldapPort').value = s.ldap_port || '389';
+                document.getElementById('ldapSSL').checked = s.ldap_ssl === 'true';
+                document.getElementById('ldapDomain').value = s.ldap_domain || '';
+                document.getElementById('ldapBaseDN').value = s.ldap_base_dn || '';
+                document.getElementById('ldapBindUser').value = s.ldap_bind_user || '';
+                document.getElementById('ldapUserFilter').value = s.ldap_user_filter || '(sAMAccountName={username})';
+                document.getElementById('ldapSyncGroup').value = s.ldap_sync_group || '';
+                document.getElementById('ldapAttrFirstname').value = s.ldap_attr_firstname || 'givenName';
+                document.getElementById('ldapAttrLastname').value = s.ldap_attr_lastname || 'sn';
+                document.getElementById('ldapAttrEmail').value = s.ldap_attr_email || 'mail';
+                document.getElementById('ldapAttrPhone').value = s.ldap_attr_phone || 'telephoneNumber';
+                document.getElementById('ldapAttrDepartment').value = s.ldap_attr_department || 'department';
+                document.getElementById('ldapAttrPosition').value = s.ldap_attr_position || 'title';
+                toggleLdapFields();
+                updateTimePreview();
+            } catch (e) { console.error(e); }
+        }
+
+        document.getElementById('ldapEnabled').addEventListener('change', toggleLdapFields);
+        function toggleLdapFields() {
+            document.getElementById('ldapFields').style.opacity = document.getElementById('ldapEnabled').checked ? '1' : '0.5';
+        }
+
+        document.getElementById('setTimezone').addEventListener('change', updateTimePreview);
+        function updateTimePreview() {
+            try {
+                const tz = document.getElementById('setTimezone').value;
+                const now = new Date().toLocaleString('ru-RU', { timeZone: tz, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                document.getElementById('currentTimePreview').textContent = 'Текущее время: ' + now;
+            } catch (e) { }
+        }
+
+        async function saveGeneralSettings() {
+            await fetch('/api/admin/settings', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    registration_enabled: document.getElementById('setRegEnabled').checked ? 'true' : 'false',
+                    timezone: document.getElementById('setTimezone').value
+                })
+            });
+            alert('Настройки сохранены');
+        }
+
+        async function saveLdapSettings() {
+            const pw = document.getElementById('ldapBindPassword').value;
+            const data = {
+                ldap_enabled: document.getElementById('ldapEnabled').checked ? 'true' : 'false',
+                ldap_server: document.getElementById('ldapServer').value,
+                ldap_port: document.getElementById('ldapPort').value,
+                ldap_ssl: document.getElementById('ldapSSL').checked ? 'true' : 'false',
+                ldap_domain: document.getElementById('ldapDomain').value,
+                ldap_base_dn: document.getElementById('ldapBaseDN').value,
+                ldap_bind_user: document.getElementById('ldapBindUser').value,
+                ldap_user_filter: document.getElementById('ldapUserFilter').value,
+                ldap_sync_group: document.getElementById('ldapSyncGroup').value,
+                ldap_attr_firstname: document.getElementById('ldapAttrFirstname').value,
+                ldap_attr_lastname: document.getElementById('ldapAttrLastname').value,
+                ldap_attr_email: document.getElementById('ldapAttrEmail').value,
+                ldap_attr_phone: document.getElementById('ldapAttrPhone').value,
+                ldap_attr_department: document.getElementById('ldapAttrDepartment').value,
+                ldap_attr_position: document.getElementById('ldapAttrPosition').value
+            };
+            if (pw) data.ldap_bind_password = pw;
+            await fetch('/api/admin/settings', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            document.getElementById('ldapBindPassword').value = '';
+            alert('Настройки LDAP сохранены');
+        }
+
+        // ─── Init ───
+        loadStats();
+        loadUsers();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rove мессенджер</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #1e3a5f 0%, #0f2744 100%);
+        }
+
+        .form-container {
+            backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+
+        .input-field {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: white;
+        }
+
+        .input-field::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .input-field:focus {
+            background: rgba(255, 255, 255, 0.2);
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3);
+        }
+
+        .toggle-form {
+            color: rgba(255, 255, 255, 0.7);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .toggle-form:hover {
+            color: white;
+            text-decoration: underline;
+        }
+
+        .btn-primary,
+        .btn-secondary {
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover,
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .phone-hint {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 0.75rem;
+            margin-top: 2px;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex items-center justify-center p-4">
+    <div class="form-container w-full max-w-md p-8 animate__animated animate__fadeIn">
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-white mb-2" style="text-shadow: 0 2px 10px rgba(0,0,0,0.2)">Rove</h1>
+            <p class="text-white opacity-80">Мессенджер</p>
+        </div>
+        <div id="error" class="hidden bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-6 rounded"></div>
+
+        <!-- Login Form -->
+        <form id="loginForm">
+            <h2 class="text-2xl font-semibold text-white mb-6 text-center">Вход</h2>
+            <div class="mb-4">
+                <input type="tel" id="loginPhone" placeholder="+7 (___) ___-__-__"
+                    class="input-field w-full px-4 py-3 rounded-lg focus:ring-2 focus:ring-white" maxlength="18">
+                <p class="phone-hint">Формат: +7 (XXX) XXX-XX-XX</p>
+            </div>
+            <div class="mb-6">
+                <input type="password" id="loginPassword" placeholder="Пароль"
+                    class="input-field w-full px-4 py-3 rounded-lg focus:ring-2 focus:ring-white">
+            </div>
+            <button type="submit" class="btn-primary w-full bg-white text-blue-900 font-bold py-3 px-4 rounded-lg mb-4">
+                Войти
+            </button>
+            <div class="text-center">
+                <span class="text-white opacity-80">Нет аккаунта? </span>
+                <span id="showRegister" class="toggle-form font-semibold">Зарегистрироваться</span>
+            </div>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="hidden">
+            <h2 class="text-2xl font-semibold text-white mb-6 text-center">Регистрация</h2>
+            <div class="mb-4">
+                <input type="text" id="registerUsername" placeholder="Имя пользователя (логин)" autocomplete="off"
+                    class="input-field w-full px-4 py-3 rounded-lg focus:ring-2 focus:ring-white">
+                <p id="usernameHint" class="phone-hint">Латиница, цифры, _ и . · от 3 до 30 символов</p>
+                <p id="usernameError"
+                    style="display:none;color:#ff6b6b;font-size:0.8rem;margin-top:4px;font-weight:500"></p>
+            </div>
+            <div class="mb-4">
+                <input type="tel" id="registerPhone" placeholder="+7 (___) ___-__-__"
+                    class="input-field w-full px-4 py-3 rounded-lg focus:ring-2 focus:ring-white" maxlength="18">
+                <p class="phone-hint">Формат: +7 (XXX) XXX-XX-XX</p>
+            </div>
+            <div class="mb-6">
+                <input type="password" id="registerPassword" placeholder="Пароль (мин. 6 символов)"
+                    class="input-field w-full px-4 py-3 rounded-lg focus:ring-2 focus:ring-white">
+            </div>
+            <button type="submit"
+                class="btn-secondary w-full bg-blue-900 text-white font-bold py-3 px-4 rounded-lg mb-4">
+                Создать аккаунт
+            </button>
+            <div class="text-center">
+                <span class="text-white opacity-80">Есть аккаунт? </span>
+                <span id="showLogin" class="toggle-form font-semibold">Войти</span>
+            </div>
+        </form>
+    </div>
+    <script>
+        // ─── Phone mask ───
+        function applyPhoneMask(input) {
+            input.addEventListener('input', function (e) {
+                let val = input.value.replace(/\D/g, '');
+                if (val.length === 0) { input.value = ''; return; }
+                if (val[0] === '8') val = '7' + val.slice(1);
+                if (val[0] !== '7') val = '7' + val;
+                let formatted = '+7';
+                if (val.length > 1) formatted += ' (' + val.slice(1, 4);
+                if (val.length > 4) formatted += ') ' + val.slice(4, 7);
+                if (val.length > 7) formatted += '-' + val.slice(7, 9);
+                if (val.length > 9) formatted += '-' + val.slice(9, 11);
+                input.value = formatted;
+            });
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Backspace' && input.value.length <= 2) {
+                    e.preventDefault(); input.value = '';
+                }
+            });
+            input.addEventListener('focus', function () {
+                if (!input.value) input.value = '+7';
+            });
+        }
+
+        function extractPhone(formatted) {
+            const digits = formatted.replace(/\D/g, '');
+            return digits.length === 11 ? '+7' + digits.slice(1) : null;
+        }
+
+        applyPhoneMask(document.getElementById('loginPhone'));
+        applyPhoneMask(document.getElementById('registerPhone'));
+
+        // Check if registration is enabled
+        fetch('/api/registration_status').then(r => r.json()).then(d => {
+            if (!d.enabled) {
+                document.getElementById('showRegister').style.display = 'none';
+                document.getElementById('showRegister').previousElementSibling.textContent = '';
+            }
+        }).catch(() => { });
+
+        // ─── Username live validation ───
+        const usernameInput = document.getElementById('registerUsername');
+        const usernameError = document.getElementById('usernameError');
+        const usernameHint = document.getElementById('usernameHint');
+
+        function validateUsername(val) {
+            if (!val) return '';
+            if (/\s/.test(val)) return 'Логин не может содержать пробелы';
+            if (/[а-яА-ЯёЁ]/.test(val)) return 'Только латинские буквы';
+            if (/[^a-zA-Z0-9._]/.test(val)) return 'Допустимы только буквы, цифры, _ и .';
+            if (/^[._]/.test(val)) return 'Не может начинаться с точки или _';
+            if (/[._]$/.test(val) && val.length > 1) return 'Не может заканчиваться на точку или _';
+            if (/\.\./.test(val) || /__/.test(val)) return 'Нельзя использовать два спецсимвола подряд';
+            if (val.length < 3) return 'Минимум 3 символа';
+            if (val.length > 30) return 'Максимум 30 символов';
+            return '';
+        }
+
+        usernameInput.addEventListener('input', function () {
+            // Auto-strip spaces and lowercase
+            const raw = this.value;
+            const cleaned = raw.replace(/\s/g, '');
+            if (cleaned !== raw) this.value = cleaned;
+
+            const err = validateUsername(this.value);
+            if (err) {
+                usernameError.textContent = err;
+                usernameError.style.display = 'block';
+                usernameHint.style.display = 'none';
+                this.style.boxShadow = '0 0 0 2px rgba(255,107,107,0.5)';
+            } else if (this.value.length > 0) {
+                usernameError.style.display = 'none';
+                usernameHint.style.display = 'none';
+                this.style.boxShadow = '0 0 0 2px rgba(72,199,142,0.5)';
+            } else {
+                usernameError.style.display = 'none';
+                usernameHint.style.display = '';
+                this.style.boxShadow = '';
+            }
+        });
+
+        const errorDiv = document.getElementById('error');
+        const loginForm = document.getElementById('loginForm');
+        const registerForm = document.getElementById('registerForm');
+
+        document.getElementById('showRegister').addEventListener('click', () => {
+            loginForm.classList.add('hidden'); registerForm.classList.remove('hidden');
+        });
+        document.getElementById('showLogin').addEventListener('click', () => {
+            registerForm.classList.add('hidden'); loginForm.classList.remove('hidden');
+        });
+
+        function showError(msg) {
+            errorDiv.textContent = msg; errorDiv.classList.remove('hidden');
+            setTimeout(() => errorDiv.classList.add('hidden'), 5000);
+        }
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const phone = extractPhone(document.getElementById('loginPhone').value);
+            const password = document.getElementById('loginPassword').value;
+            if (!phone) { showError('Введите корректный номер телефона'); return; }
+            if (!password) { showError('Введите пароль'); return; }
+            const btn = loginForm.querySelector('button[type="submit"]');
+            btn.innerHTML = '⏳ Вход...'; btn.disabled = true;
+            try {
+                const res = await fetch('/login', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone, password })
+                });
+                const data = await res.json();
+                if (data.success) { window.location.href = '/chat.html'; }
+                else { showError(data.message || 'Ошибка входа'); }
+            } catch (err) { showError('Ошибка соединения'); }
+            finally { btn.innerHTML = 'Войти'; btn.disabled = false; }
+        });
+
+        registerForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('registerUsername').value.trim();
+            const phone = extractPhone(document.getElementById('registerPhone').value);
+            const password = document.getElementById('registerPassword').value;
+            const usernameErr = validateUsername(username);
+            if (usernameErr) { showError(usernameErr); return; }
+            if (!phone) { showError('Введите корректный номер телефона'); return; }
+            if (password.length < 6) { showError('Пароль минимум 6 символов'); return; }
+            const btn = registerForm.querySelector('button[type="submit"]');
+            btn.innerHTML = '⏳ Регистрация...'; btn.disabled = true;
+            try {
+                const res = await fetch('/register', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, phone, password })
+                });
+                const data = await res.json();
+                if (data.success) { window.location.href = '/chat.html'; }
+                else { showError(data.message || 'Ошибка регистрации'); }
+            } catch (err) { showError('Ошибка соединения'); }
+            finally { btn.innerHTML = 'Создать аккаунт'; btn.disabled = false; }
+        });
+    </script>
+</body>
+
+</html>

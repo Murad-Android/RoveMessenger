@@ -1,0 +1,2318 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rove Мессенджер</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.0/socket.io.js"></script>
+    <script>const currentUser = "{{username}}";</script>
+    <style>
+        :root {
+            --bg1: #fff;
+            --bg2: #f0f0f0;
+            --bg3: #e8e8e8;
+            --text: #000;
+            --text2: #666;
+            --text3: #999;
+            --accent: #5eb5f7;
+            --bubble-own: #effdde;
+            --bubble-other: #fff;
+            --border: #e0e0e0;
+            --sidebar-bg: #fff;
+            --header-bg: #fff;
+            --input-bg: #f0f0f0;
+            --chat-bg: #e5ddd5
+        }
+
+        .dark {
+            --bg1: #212121;
+            --bg2: #181818;
+            --bg3: #2b2b2b;
+            --text: #fff;
+            --text2: #aaa;
+            --text3: #666;
+            --accent: #5eb5f7;
+            --bubble-own: #2b5278;
+            --bubble-other: #182533;
+            --border: #2b2b2b;
+            --sidebar-bg: #212121;
+            --header-bg: #17212b;
+            --input-bg: #242f3d;
+            --chat-bg: #0e1621
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            background: var(--chat-bg);
+            color: var(--text)
+        }
+
+        .app {
+            display: flex;
+            height: 100vh
+        }
+
+        /* Left sidebar */
+        .sidebar {
+            width: 54px;
+            background: var(--bg2);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 8px 0;
+            gap: 2px;
+            flex-shrink: 0;
+            border-right: 1px solid var(--border)
+        }
+
+        .sb-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text3);
+            cursor: pointer;
+            transition: .15s;
+            font-size: 16px;
+            border: none;
+            background: none
+        }
+
+        .sb-btn:hover,
+        .sb-btn.active {
+            background: var(--bg3);
+            color: var(--accent)
+        }
+
+        .sb-spacer {
+            flex: 1
+        }
+
+        /* Panel */
+        .panel {
+            width: 400px;
+            background: var(--sidebar-bg);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            border-right: 1px solid var(--border)
+        }
+
+        .panel-top {
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid var(--border)
+        }
+
+        .panel-top input {
+            flex: 1;
+            background: var(--input-bg);
+            border: none;
+            color: var(--text);
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            outline: none
+        }
+
+        .panel-top input::placeholder {
+            color: var(--text3)
+        }
+
+        /* Burger */
+        .burger-wrap {
+            position: relative
+        }
+
+        .burger-btn {
+            background: none;
+            border: none;
+            color: var(--text2);
+            font-size: 18px;
+            cursor: pointer;
+            padding: 4px 8px
+        }
+
+        .burger-menu {
+            position: absolute;
+            top: 40px;
+            left: 0;
+            background: var(--bg1);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            min-width: 200px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, .15);
+            z-index: 50;
+            display: none;
+            overflow: hidden
+        }
+
+        .burger-menu.show {
+            display: block
+        }
+
+        .burger-menu .bm-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            font-size: 13px;
+            color: var(--text);
+            cursor: pointer;
+            transition: .1s
+        }
+
+        .burger-menu .bm-item:hover {
+            background: var(--bg2)
+        }
+
+        .burger-menu .bm-item i {
+            width: 18px;
+            text-align: center;
+            color: var(--text2)
+        }
+
+        .burger-menu .bm-divider {
+            height: 1px;
+            background: var(--border);
+            margin: 4px 0
+        }
+
+        /* Stories */
+        .stories-bar {
+            display: flex;
+            gap: 10px;
+            padding: 8px 12px;
+            overflow-x: auto;
+            flex-shrink: 0;
+            border-bottom: 1px solid var(--border)
+        }
+
+        .stories-bar::-webkit-scrollbar {
+            height: 0
+        }
+
+        .story-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            min-width: 56px
+        }
+
+        .story-ring {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            padding: 2px;
+            background: linear-gradient(135deg, #f09433, #e6683c, #dc2743);
+            display: flex;
+            align-items: center;
+            justify-content: center
+        }
+
+        .story-ring.add {
+            background: var(--bg3);
+            border: 2px dashed var(--accent)
+        }
+
+        .story-ring.seen {
+            background: #555
+        }
+
+        .story-ring .inner {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: var(--bg1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden
+        }
+
+        .story-ring .inner img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover
+        }
+
+        .story-ring .inner i {
+            color: var(--accent);
+            font-size: 18px
+        }
+
+        .story-name {
+            color: var(--text2);
+            font-size: 10px;
+            margin-top: 3px;
+            max-width: 56px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            text-align: center
+        }
+
+        /* Chat list */
+        .chat-list {
+            flex: 1;
+            overflow-y: auto
+        }
+
+        .chat-list::-webkit-scrollbar {
+            width: 5px
+        }
+
+        .chat-list::-webkit-scrollbar-thumb {
+            background: var(--bg3);
+            border-radius: 3px
+        }
+
+        .chat-item {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            cursor: pointer;
+            transition: .1s;
+            gap: 10px
+        }
+
+        .chat-item:hover {
+            background: var(--bg2)
+        }
+
+        .chat-item.active {
+            background: var(--bg3)
+        }
+
+        .c-av {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: var(--bg3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            overflow: hidden
+        }
+
+        .c-av img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover
+        }
+
+        .c-av i {
+            color: var(--text3);
+            font-size: 18px
+        }
+
+        .c-info {
+            flex: 1;
+            min-width: 0
+        }
+
+        .c-info .top {
+            display: flex;
+            justify-content: space-between
+        }
+
+        .c-info .name {
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis
+        }
+
+        .c-info .time {
+            color: var(--text3);
+            font-size: 11px;
+            flex-shrink: 0
+        }
+
+        .c-info .bottom {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 2px
+        }
+
+        .c-info .preview {
+            color: var(--text2);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis
+        }
+
+        .c-info .badge {
+            font-size: 10px;
+            padding: 1px 6px;
+            border-radius: 10px;
+            font-weight: 700;
+            flex-shrink: 0;
+            color: #fff
+        }
+
+        .c-info .badge.unread {
+            background: var(--accent)
+        }
+
+        .c-info .badge.muted {
+            background: var(--text3)
+        }
+
+        /* Main */
+        .chat-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative
+        }
+
+        .ch-header {
+            padding: 10px 16px;
+            background: var(--header-bg);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid var(--border);
+            z-index: 2
+        }
+
+        .ch-header .info {
+            flex: 1;
+            cursor: pointer
+        }
+
+        .ch-header .info h3 {
+            font-size: 14px;
+            font-weight: 600
+        }
+
+        .ch-header .info p {
+            color: var(--accent);
+            font-size: 12px
+        }
+
+        .ch-header .actions button {
+            background: none;
+            border: none;
+            color: var(--accent);
+            font-size: 16px;
+            cursor: pointer;
+            padding: 6px
+        }
+
+        .msgs {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px 16px;
+            z-index: 1
+        }
+
+        .msgs::-webkit-scrollbar {
+            width: 5px
+        }
+
+        .msgs::-webkit-scrollbar-thumb {
+            background: var(--bg3);
+            border-radius: 3px
+        }
+
+        .msg {
+            display: flex;
+            margin-bottom: 6px;
+            max-width: 70%
+        }
+
+        .msg.own {
+            margin-left: auto;
+            justify-content: flex-end
+        }
+
+        .msg .bubble {
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-size: var(--msg-font-size, 14px);
+            line-height: 1.5;
+            word-break: break-word;
+            min-width: 60px
+        }
+
+        .msg:not(.own) .bubble {
+            background: var(--bubble-other);
+            border-bottom-left-radius: 4px
+        }
+
+        .msg.own .bubble {
+            background: var(--bubble-own);
+            border-bottom-right-radius: 4px
+        }
+
+        .msg .meta {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            justify-content: flex-end;
+            margin-top: 2px
+        }
+
+        .msg .meta .time {
+            font-size: 10px;
+            color: var(--text3)
+        }
+
+        .msg .meta .read {
+            font-size: 10px;
+            color: var(--accent)
+        }
+
+        .msg .av-sm {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--bg3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-right: 6px;
+            overflow: hidden;
+            align-self: flex-end;
+            cursor: pointer
+        }
+
+        .msg .av-sm img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover
+        }
+
+        .msg .av-sm i {
+            color: var(--text3);
+            font-size: 12px
+        }
+
+        .ch-input {
+            padding: 8px 12px;
+            background: var(--header-bg);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 2;
+            border-top: 1px solid var(--border)
+        }
+
+        .ch-input textarea {
+            flex: 1;
+            background: var(--input-bg);
+            border: none;
+            color: var(--text);
+            padding: 10px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            outline: none;
+            resize: none;
+            overflow-y: auto;
+            max-height: 120px;
+            min-height: 38px;
+            line-height: 1.4;
+            font-family: inherit
+        }
+
+        .ch-input textarea::placeholder {
+            color: var(--text3)
+        }
+
+        .ch-input button {
+            background: none;
+            border: none;
+            color: var(--accent);
+            font-size: 18px;
+            cursor: pointer;
+            padding: 6px
+        }
+
+        .empty-state {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text3);
+            font-size: 14px
+        }
+
+        /* Modal */
+        .mo {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, .5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100
+        }
+
+        .mo.show {
+            display: flex
+        }
+
+        .mo .md {
+            background: var(--bg1);
+            border-radius: 12px;
+            max-width: 420px;
+            width: 92%;
+            max-height: 85vh;
+            overflow-y: auto;
+            color: var(--text)
+        }
+
+        .mo .md::-webkit-scrollbar {
+            width: 4px
+        }
+
+        .mo .md::-webkit-scrollbar-thumb {
+            background: var(--bg3);
+            border-radius: 2px
+        }
+
+        .md-h {
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border)
+        }
+
+        .md-h h3 {
+            font-size: 15px;
+            font-weight: 600
+        }
+
+        .md-h button {
+            background: none;
+            border: none;
+            color: var(--text2);
+            font-size: 16px;
+            cursor: pointer
+        }
+
+        .md-b {
+            padding: 16px
+        }
+
+        .md-b input,
+        .md-b textarea,
+        .md-b select {
+            width: 100%;
+            background: var(--input-bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            outline: none;
+            margin-bottom: 10px
+        }
+
+        .md-b input:focus,
+        .md-b textarea:focus {
+            border-color: var(--accent)
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600
+        }
+
+        .btn-p {
+            background: var(--accent);
+            color: #fff
+        }
+
+        .btn-d {
+            background: #e53935;
+            color: #fff
+        }
+
+        .btn-g {
+            background: none;
+            color: var(--text2)
+        }
+
+        /* Profile view (Telegram style) */
+        .pv-header {
+            text-align: center;
+            padding: 24px 16px 16px;
+            position: relative
+        }
+
+        .pv-close {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: none;
+            border: none;
+            color: var(--text2);
+            font-size: 18px;
+            cursor: pointer
+        }
+
+        .pv-av {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            background: var(--bg3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 10px;
+            overflow: hidden
+        }
+
+        .pv-av img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover
+        }
+
+        .pv-av i {
+            color: var(--text3);
+            font-size: 36px
+        }
+
+        .pv-name {
+            font-size: 18px;
+            font-weight: 600
+        }
+
+        .pv-status {
+            color: var(--text2);
+            font-size: 12px;
+            margin-top: 2px
+        }
+
+        .pv-btns {
+            display: flex;
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border)
+        }
+
+        .pv-btns button {
+            flex: 1;
+            padding: 12px 0;
+            text-align: center;
+            background: none;
+            border: none;
+            color: var(--text2);
+            cursor: pointer;
+            font-size: 12px;
+            transition: .1s
+        }
+
+        .pv-btns button:hover {
+            background: var(--bg2)
+        }
+
+        .pv-btns button i {
+            display: block;
+            font-size: 18px;
+            color: var(--accent);
+            margin-bottom: 4px
+        }
+
+        .pv-row {
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: flex-start;
+            gap: 12px
+        }
+
+        .pv-row i {
+            width: 20px;
+            text-align: center;
+            color: var(--text3);
+            font-size: 14px;
+            margin-top: 2px
+        }
+
+        .pv-row .lbl {
+            color: var(--text3);
+            font-size: 11px
+        }
+
+        .pv-row .val {
+            font-size: 13px
+        }
+
+        .pv-stat {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 16px;
+            color: var(--text2);
+            font-size: 13px
+        }
+
+        .pv-stat i {
+            width: 20px;
+            text-align: center;
+            color: var(--text3)
+        }
+
+        .pv-action {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
+            cursor: pointer;
+            transition: .1s;
+            font-size: 13px
+        }
+
+        .pv-action:hover {
+            background: var(--bg2)
+        }
+
+        .pv-action i {
+            width: 20px;
+            text-align: center
+        }
+
+        .pv-action.danger {
+            color: #e53935
+        }
+
+        .pv-action.danger i {
+            color: #e53935
+        }
+
+        /* Avatar gallery */
+        .av-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            padding: 16px
+        }
+
+        .av-grid .av-item {
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            aspect-ratio: 1;
+            cursor: pointer;
+            border: 2px solid transparent
+        }
+
+        .av-grid .av-item.active {
+            border-color: var(--accent)
+        }
+
+        .av-grid .av-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover
+        }
+
+        .av-grid .av-item .del {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            background: rgba(0, 0, 0, .6);
+            color: #fff;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            cursor: pointer;
+            opacity: 0;
+            transition: .15s
+        }
+
+        .av-grid .av-item:hover .del {
+            opacity: 1
+        }
+
+        /* Story viewer */
+        .sv {
+            position: fixed;
+            inset: 0;
+            background: #000;
+            z-index: 200;
+            display: none;
+            align-items: center;
+            justify-content: center
+        }
+
+        .sv.show {
+            display: flex
+        }
+
+        .sv img {
+            max-width: 90%;
+            max-height: 80vh;
+            object-fit: contain;
+            border-radius: 8px
+        }
+
+        .sv .sv-close {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            color: #fff;
+            font-size: 24px;
+            cursor: pointer
+        }
+
+        .sv .sv-info {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .sv .sv-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #fff;
+            font-size: 28px;
+            cursor: pointer;
+            padding: 10px
+        }
+
+        .sv .sv-nav.prev {
+            left: 10px
+        }
+
+        .sv .sv-nav.next {
+            right: 10px
+        }
+
+        .sv .sv-caption {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            background: rgba(0, 0, 0, .5);
+            padding: 6px 16px;
+            border-radius: 8px
+        }
+
+        .sv .sv-progress {
+            position: absolute;
+            top: 56px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            gap: 3px
+        }
+
+        .sv .sv-progress .bar {
+            flex: 1;
+            height: 2px;
+            background: rgba(255, 255, 255, .3);
+            border-radius: 1px;
+            overflow: hidden
+        }
+
+        .sv .sv-progress .bar .fill {
+            height: 100%;
+            background: #fff;
+            width: 0%;
+            transition: width 5s linear
+        }
+
+        .sv .sv-progress .bar.done .fill {
+            width: 100%;
+            transition: none
+        }
+
+        /* Contact item */
+        .ct-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border)
+        }
+
+        .ct-item .ct-info {
+            flex: 1;
+            min-width: 0
+        }
+
+        .ct-item .ct-name {
+            font-size: 13px;
+            font-weight: 500
+        }
+
+        .ct-item .ct-sub {
+            color: var(--text3);
+            font-size: 11px
+        }
+
+        .ct-item button {
+            background: none;
+            border: none;
+            color: var(--text3);
+            cursor: pointer;
+            font-size: 14px;
+            padding: 4px
+        }
+
+        .ct-item button:hover {
+            color: var(--accent)
+        }
+
+        .hidden {
+            display: none
+        }
+
+        /* Context menu items */
+        .ctx-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 11px 18px;
+            font-size: 14px;
+            color: var(--text);
+            cursor: pointer;
+            transition: background .1s;
+            white-space: nowrap;
+        }
+
+        .ctx-item:hover {
+            background: var(--bg2);
+        }
+
+        .ctx-item i {
+            width: 20px;
+            text-align: center;
+            color: var(--text3);
+            font-size: 16px;
+        }
+
+        .ctx-item.danger {
+            color: #e53935;
+        }
+
+        .ctx-item.danger i {
+            color: #e53935;
+        }
+
+        .se-tool {
+            padding: 6px 10px !important;
+            font-size: 14px;
+            border-radius: 6px;
+        }
+
+        .se-tool:hover {
+            background: var(--bg3) !important;
+            color: var(--accent) !important;
+        }
+
+        #seCropBox {
+            width: 200px;
+            height: 200px;
+            top: 50px;
+            left: 50px;
+        }
+
+        #seCanvas {
+            display: block;
+        }
+    </style>
+</head>
+
+<body class="dark">
+    <div class="app">
+        <!-- Sidebar icons -->
+        <div class="sidebar">
+            <button class="sb-btn active" data-m="chats" title="Чаты"><i class="fas fa-comment"></i></button>
+            <button class="sb-btn" data-m="calls" title="Звонки"><i class="fas fa-phone"></i></button>
+            <div class="sb-spacer"></div>
+            <button class="sb-btn" id="themeBtn" title="Тема"><i class="fas fa-moon"></i></button>
+        </div>
+        <!-- Panel -->
+        <div class="panel">
+            <div class="panel-top">
+                <div class="burger-wrap">
+                    <button class="burger-btn" id="burgerBtn"><i class="fas fa-bars"></i></button>
+                    <div class="burger-menu" id="burgerMenu">
+                        <div class="bm-item" data-m="profile"><i class="fas fa-user"></i>Мой профиль</div>
+                        <div class="bm-item" data-m="contacts"><i class="fas fa-address-book"></i>Контакты</div>
+                        <div class="bm-item" data-m="calls"><i class="fas fa-phone"></i>Звонки</div>
+                        <div class="bm-item" data-m="newgroup"><i class="fas fa-users"></i>Создать группу</div>
+                        <div class="bm-item" data-m="newchannel"><i class="fas fa-bullhorn"></i>Создать канал</div>
+                        <div class="bm-item" data-m="favorites"><i class="far fa-bookmark"></i>Избранное</div>
+                        <div class="bm-item" data-m="settings"><i class="fas fa-cog"></i>Настройки</div>
+                        <div class="bm-divider"></div>
+                        <div class="bm-item" data-m="theme"><i class="fas fa-moon"></i>Ночной режим</div>
+                        <div class="bm-divider"></div>
+                        <div class="bm-item" data-m="logout"><i class="fas fa-sign-out-alt"></i>Выйти</div>
+                    </div>
+                </div>
+                <input type="text" id="searchInput" placeholder="Поиск...">
+            </div>
+            <div class="stories-bar" id="storiesBar"></div>
+            <div class="chat-list" id="chatList"></div>
+        </div>
+        <!-- Main -->
+        <div class="chat-main" id="chatMain">
+            <div class="empty-state" id="emptyState">
+                <div style="text-align:center"><i class="fas fa-comments"
+                        style="font-size:48px;margin-bottom:12px;opacity:.4"></i>
+                    <p>Выберите, кому хотели бы написать</p>
+                </div>
+            </div>
+            <div class="ch-header" id="chatHeader" style="display:none"></div>
+            <div class="pinned-bar" id="pinnedBar" style="display:none"></div>
+            <div class="search-bar" id="searchBar" style="display:none"></div>
+            <div class="search-results-list" id="searchResultsList"></div>
+            <div class="msgs" id="msgsArea" style="display:none"></div>
+            <!-- Multi-select toolbar -->
+            <div class="select-toolbar" id="selectToolbar">
+                <button onclick="exitSelectMode()" title="Отмена"><i class="fas fa-times"></i></button>
+                <span class="sel-count" id="selCount">0 выбрано</span>
+                <button onclick="forwardSelected()" title="Переслать"><i class="fas fa-share"></i></button>
+                <button onclick="copySelected()" title="Копировать"><i class="far fa-copy"></i></button>
+                <button onclick="deleteSelected()" title="Удалить"><i class="fas fa-trash"
+                        style="color:#e53935"></i></button>
+            </div>
+            <!-- Drag & drop overlay -->
+            <div class="drop-overlay" id="dropOverlay">
+                <div class="drop-overlay-inner"><i class="fas fa-cloud-upload-alt"></i>Отпустите для отправки</div>
+            </div>
+            <div class="ch-input" id="chatInput" style="display:none">
+                <button id="attachBtn"><i class="fas fa-paperclip"></i></button>
+                <button id="pollBtn" onclick="openCreatePoll()" title="Опрос"><i class="fas fa-poll"></i></button>
+                <textarea id="msgInput" placeholder="Написать сообщение..." rows="1"></textarea>
+                <button id="emojiBtn"><i class="fas fa-smile"></i></button>
+                <button id="voiceBtn" title="Голосовое сообщение"><i class="fas fa-microphone"></i></button>
+                <button id="sendBtn"><i class="fas fa-paper-plane"></i></button>
+                <button onclick="openScheduleMsg()" title="Запланировать"
+                    style="background:none;border:none;color:var(--accent);font-size:16px;cursor:pointer;padding:6px"><i
+                        class="fas fa-clock"></i></button>
+                <input type="file" id="fileInput" class="hidden">
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast notification (replaces alert) -->
+    <div id="toast"
+        style="position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--bg1);color:var(--text);padding:10px 24px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.2);font-size:13px;z-index:999;display:none;border:1px solid var(--border)">
+    </div>
+
+    <!-- Story viewer -->
+    <div class="sv" id="storyViewer">
+        <div class="sv-progress" id="svProgress"></div>
+        <div class="sv-info">
+            <div class="c-av" id="svAv" style="width:36px;height:36px"></div>
+            <div>
+                <div style="color:#fff;font-size:13px;font-weight:600" id="svName"></div>
+                <div style="color:#aaa;font-size:11px" id="svTime"></div>
+            </div>
+        </div>
+        <div class="sv-close" id="svClose"><i class="fas fa-times"></i></div>
+        <button id="svDelete"
+            style="display:none;position:absolute;top:16px;right:56px;background:rgba(229,57,53,.85);color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:13px;cursor:pointer;z-index:201"><i
+                class="fas fa-trash"></i> Удалить</button>
+        <div class="sv-nav prev" id="svPrev"><i class="fas fa-chevron-left"></i></div>
+        <div class="sv-nav next" id="svNext"><i class="fas fa-chevron-right"></i></div>
+        <img id="svImg" src="">
+        <div class="sv-caption" id="svCaption" style="display:none"></div>
+    </div>
+
+    <!-- Add story modal -->
+    <!-- Story Editor -->
+    <div class="mo" id="moStory">
+        <div class="md" style="max-width:520px;padding:0">
+            <div class="md-h">
+                <h3>Редактор истории</h3><button onclick="closeM('moStory');storyEditorReset()"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <!-- Step 1: Choose file -->
+            <div id="seStep1" class="md-b" style="text-align:center">
+                <div style="padding:32px 0">
+                    <i class="fas fa-image" style="font-size:48px;color:var(--accent);margin-bottom:12px"></i>
+                    <p style="color:var(--text2);margin-bottom:16px">Выберите фото или видео для истории</p>
+                    <label class="btn btn-p" style="cursor:pointer;display:inline-block">
+                        <i class="fas fa-upload"></i> Выбрать файл
+                        <input type="file" id="seFileInput" accept="image/*,video/*" style="display:none">
+                    </label>
+                </div>
+            </div>
+            <!-- Step 2: Editor -->
+            <div id="seStep2" style="display:none">
+                <!-- Toolbar -->
+                <div
+                    style="display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center">
+                    <button class="btn btn-g se-tool" onclick="seCropToggle()" title="Обрезать"><i
+                            class="fas fa-crop-alt"></i></button>
+                    <button class="btn btn-g se-tool" onclick="seAddText()" title="Добавить текст"><i
+                            class="fas fa-font"></i></button>
+                    <button class="btn btn-g se-tool" onclick="seAddSticker()" title="Стикер"><i
+                            class="fas fa-sticky-note"></i></button>
+                    <div style="flex:1"></div>
+                    <button class="btn btn-g se-tool" onclick="seUndo()" title="Отменить"><i
+                            class="fas fa-undo"></i></button>
+                </div>
+                <!-- Canvas area -->
+                <div style="position:relative;display:flex;justify-content:center;background:#111;min-height:360px;overflow:hidden"
+                    id="seCanvasWrap">
+                    <canvas id="seCanvas" style="max-width:100%;max-height:400px;cursor:crosshair"></canvas>
+                    <!-- Crop is drawn directly on canvas -->
+                    <div id="seCropOverlay" style="display:none"></div>
+                </div>
+            </div>
+            <!-- Text controls (shown when adding text) -->
+            <div id="seTextControls" style="display:none;padding:8px 12px;border-top:1px solid var(--border)">
+                <input id="seTextInput" placeholder="Введите текст..."
+                    style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:8px;font-size:14px;margin-bottom:6px">
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                    <label style="color:var(--text2);font-size:11px">Размер</label>
+                    <input type="range" id="seTextSize" min="14" max="72" value="28" style="width:80px">
+                    <label style="color:var(--text2);font-size:11px">Цвет</label>
+                    <input type="color" id="seTextColor" value="#ffffff"
+                        style="width:28px;height:28px;border:none;cursor:pointer">
+                    <label
+                        style="display:flex;align-items:center;gap:4px;color:var(--text2);font-size:11px;cursor:pointer">
+                        <input type="checkbox" id="seTextBg" checked> Подложка
+                    </label>
+                    <label style="color:var(--text2);font-size:11px">Цвет</label>
+                    <input type="color" id="seTextBgColor" value="#000000"
+                        style="width:28px;height:28px;border:none;cursor:pointer">
+                    <label style="color:var(--text2);font-size:11px">Прозрачность</label>
+                    <input type="range" id="seTextBgAlpha" min="0" max="100" value="60" style="width:70px">
+                    <span id="seTextBgAlphaVal" style="color:var(--text3);font-size:11px">60%</span>
+                </div>
+                <div style="display:flex;gap:6px;margin-top:6px">
+                    <button class="btn btn-p" onclick="seConfirmText()" style="flex:1">Добавить текст</button>
+                    <button class="btn btn-g" onclick="seCancelText()">Отмена</button>
+                </div>
+            </div>
+            <!-- Crop controls -->
+            <div id="seCropControls"
+                style="display:none;padding:8px 12px;border-top:1px solid var(--border);display:flex;gap:6px">
+                <button class="btn btn-p" onclick="seConfirmCrop()" style="flex:1">Обрезать</button>
+                <button class="btn btn-g" onclick="seCancelCrop()">Отмена</button>
+            </div>
+            <!-- Caption + publish -->
+            <div style="padding:12px">
+                <input id="seCaption" placeholder="Подпись (необязательно)"
+                    style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:8px">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+                    <i class="fas fa-clock" style="color:var(--text3);font-size:13px"></i>
+                    <span style="color:var(--text2);font-size:13px">Срок:</span>
+                    <select id="seDuration"
+                        style="background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:5px 10px;border-radius:8px;font-size:13px;cursor:pointer">
+                        <option value="24" selected>24 часа</option>
+                        <option value="48">48 часов</option>
+                    </select>
+                </div>
+                <button class="btn btn-p" style="width:100%" id="sePublish"><i class="fas fa-paper-plane"></i>
+                    Опубликовать</button>
+            </div>
+        </div>
+    </div>
+    </div>
+
+    <!-- My profile modal -->
+    <div class="mo" id="moProfile">
+        <div class="md" style="max-width:400px" id="profileContent"></div>
+    </div>
+
+    <!-- User profile modal -->
+    <div class="mo" id="moUser">
+        <div class="md" style="max-width:400px" id="userProfileContent"></div>
+    </div>
+
+    <!-- Contacts modal -->
+    <div class="mo" id="moContacts">
+        <div class="md" style="max-width:400px">
+            <div class="md-h">
+                <h3>Контакты</h3><button onclick="closeM('moContacts')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b">
+                <div style="display:flex;gap:8px;margin-bottom:12px"><input id="ctSearch"
+                        placeholder="Поиск пользователей..." style="flex:1"><button class="btn btn-p"
+                        id="ctSearchBtn"><i class="fas fa-search"></i></button></div>
+                <div id="ctResults"></div>
+                <div style="color:var(--text3);font-size:11px;margin:12px 0 6px;text-transform:uppercase">Мои контакты
+                </div>
+                <div id="ctList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create group modal -->
+    <div class="mo" id="moGroup">
+        <div class="md" style="max-width:380px">
+            <div class="md-h">
+                <h3>Создать группу</h3><button onclick="closeM('moGroup')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b"><input id="grpName" placeholder="Название группы"><input id="grpSearch"
+                    placeholder="Поиск участников...">
+                <div id="grpResults" style="max-height:180px;overflow-y:auto"></div>
+                <div id="grpSelected" style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0"></div><button
+                    class="btn btn-p" style="width:100%" id="grpCreate">Создать</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report modal -->
+    <div class="mo" id="moReport">
+        <div class="md" style="max-width:360px">
+            <div class="md-h">
+                <h3>Пожаловаться</h3><button onclick="closeM('moReport')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b">
+                <p style="color:var(--text2);font-size:12px;margin-bottom:8px">На: <span id="rptTarget"
+                        style="color:var(--text)"></span></p>
+                <select id="rptReason">
+                    <option value="">Причина...</option>
+                    <option>Спам</option>
+                    <option>Оскорбления</option>
+                    <option>Мошенничество</option>
+                    <option>Другое</option>
+                </select>
+                <textarea id="rptDetails" placeholder="Подробности..." style="height:60px;resize:none"></textarea>
+                <button class="btn btn-d" style="width:100%" id="rptSubmit">Отправить жалобу</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Emoji modal -->
+    <div class="mo" id="moEmoji">
+        <div class="md" style="max-width:340px">
+            <div class="md-h">
+                <h3>Эмодзи</h3><button onclick="closeM('moEmoji')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b" style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px;text-align:center"
+                id="emojiGrid"></div>
+        </div>
+    </div>
+
+    <!-- Group members modal -->
+    <div class="mo" id="moMembers">
+        <div class="md" style="max-width:380px">
+            <div class="md-h">
+                <h3>Участники</h3><button onclick="closeM('moMembers')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b" id="membersBody"></div>
+        </div>
+    </div>
+
+    <!-- Info/stub modal -->
+    <div class="mo" id="moInfo">
+        <div class="md" style="max-width:320px;text-align:center;padding:32px">
+            <i class="fas fa-tools" style="font-size:40px;color:var(--accent);margin-bottom:12px"></i>
+            <h3 style="font-size:16px;margin-bottom:8px">В разработке</h3>
+            <p style="color:var(--text2);font-size:13px;margin-bottom:16px">Эта функция ещё в разработке и скоро будет
+                доступна</p>
+            <button class="btn btn-p" onclick="closeM('moInfo')">Понятно</button>
+        </div>
+    </div>
+
+    <!-- Add contact with name modal -->
+    <div class="mo" id="moAddContact">
+        <div class="md" style="max-width:360px">
+            <div class="md-h">
+                <h3>Добавить контакт</h3><button onclick="closeM('moAddContact')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b">
+                <p style="color:var(--text2);font-size:12px;margin-bottom:8px">Пользователь: <span id="acUser"
+                        style="color:var(--text);font-weight:600"></span></p>
+                <label style="color:var(--text3);font-size:11px">Имя контакта</label>
+                <input id="acName" placeholder="Имя контакта">
+                <button class="btn btn-p" style="width:100%" id="acSubmit">Добавить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings modal -->
+    <div class="mo" id="moSettings">
+        <div class="md" style="max-width:400px">
+            <div class="md-h">
+                <h3>Настройки</h3><button onclick="closeM('moSettings')"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="settingsMenu" style="padding:0">
+                <div class="pv-action" onclick="openSettingsTab('privacy')"><i class="fas fa-shield-alt"
+                        style="color:var(--accent)"></i>Конфиденциальность</div>
+                <div class="pv-action" onclick="openSettingsTab('chatSettings')"><i class="fas fa-comment-alt"
+                        style="color:var(--accent)"></i>Настройка чатов</div>
+                <div class="pv-action" onclick="openSettingsTab('interface')"><i class="fas fa-desktop"
+                        style="color:var(--accent)"></i>Интерфейс</div>
+                <div class="pv-action" onclick="openSettingsTab('blocked')"><i class="fas fa-ban"
+                        style="color:#e53935"></i>Заблокированные пользователи</div>
+            </div>
+            <!-- Privacy tab -->
+            <div id="settingsPrivacy" style="display:none;padding:16px">
+                <h4 style="font-size:14px;font-weight:600;margin-bottom:12px"><i class="fas fa-arrow-left"
+                        style="cursor:pointer;margin-right:8px"
+                        onclick="closeSettingsTab('settingsPrivacy')"></i>Конфиденциальность</h4>
+                <div style="margin-bottom:12px">
+                    <label style="color:var(--text2);font-size:12px;display:block;margin-bottom:4px">Кто видит номер
+                        телефона</label>
+                    <select id="privPhone"
+                        style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:8px;font-size:13px">
+                        <option value="all">Все</option>
+                        <option value="contacts">Мои контакты</option>
+                        <option value="nobody">Никто</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:12px">
+                    <label style="color:var(--text2);font-size:12px;display:block;margin-bottom:4px">Кто видит время
+                        последнего визита</label>
+                    <select id="privLastSeen"
+                        style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:8px;font-size:13px">
+                        <option value="all">Все</option>
+                        <option value="contacts">Мои контакты</option>
+                        <option value="nobody">Никто</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:12px">
+                    <label style="color:var(--text2);font-size:12px;display:block;margin-bottom:4px">Кто видит фото
+                        профиля</label>
+                    <select id="privPhoto"
+                        style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:8px;font-size:13px">
+                        <option value="all">Все</option>
+                        <option value="contacts">Мои контакты</option>
+                        <option value="nobody">Никто</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:12px">
+                    <label style="color:var(--text2);font-size:12px;display:block;margin-bottom:4px">Кто видит день
+                        рождения</label>
+                    <select id="privBirthday"
+                        style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:8px;font-size:13px">
+                        <option value="all">Все</option>
+                        <option value="contacts">Мои контакты</option>
+                        <option value="nobody">Никто</option>
+                    </select>
+                </div>
+                <button class="btn btn-p" style="width:100%" onclick="savePrivacy()">Сохранить</button>
+            </div>
+            <!-- Chat settings tab -->
+            <div id="settingsChatSettings" style="display:none;padding:16px">
+                <h4 style="font-size:14px;font-weight:600;margin-bottom:12px"><i class="fas fa-arrow-left"
+                        style="cursor:pointer;margin-right:8px"
+                        onclick="closeSettingsTab('settingsChatSettings')"></i>Настройка чатов</h4>
+                <div style="margin-bottom:12px">
+                    <label style="color:var(--text2);font-size:12px;display:block;margin-bottom:4px">Размер текста
+                        сообщений</label>
+                    <select id="chatFontSize"
+                        style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:8px;font-size:13px">
+                        <option value="12">Маленький (12px)</option>
+                        <option value="14" selected>Средний (14px)</option>
+                        <option value="16">Большой (16px)</option>
+                        <option value="18">Очень большой (18px)</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:12px">
+                    <label style="color:var(--text2);font-size:12px;display:block;margin-bottom:4px">Фон чата</label>
+                    <select id="chatBgSelect"
+                        style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:8px;font-size:13px">
+                        <option value="default">По умолчанию</option>
+                        <option value="dark">Тёмный</option>
+                        <option value="light">Светлый</option>
+                    </select>
+                </div>
+                <button class="btn btn-p" style="width:100%" onclick="saveChatSettings()">Сохранить</button>
+            </div>
+            <!-- Interface tab -->
+            <div id="settingsInterface" style="display:none;padding:16px">
+                <h4 style="font-size:14px;font-weight:600;margin-bottom:12px"><i class="fas fa-arrow-left"
+                        style="cursor:pointer;margin-right:8px"
+                        onclick="closeSettingsTab('settingsInterface')"></i>Интерфейс</h4>
+                <div style="margin-bottom:12px">
+                    <label style="color:var(--text2);font-size:12px;display:block;margin-bottom:4px">Масштаб
+                        интерфейса</label>
+                    <select id="uiScale"
+                        style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:8px;font-size:13px">
+                        <option value="80">80%</option>
+                        <option value="90">90%</option>
+                        <option value="100" selected>100% (по умолчанию)</option>
+                        <option value="110">110%</option>
+                        <option value="120">120%</option>
+                        <option value="130">130%</option>
+                        <option value="150">150%</option>
+                    </select>
+                    <div id="scalePreview"
+                        style="margin-top:8px;padding:10px;background:var(--bg3);border-radius:8px;text-align:center;color:var(--text2);font-size:12px">
+                        Текущий масштаб: <span id="scaleValue">100%</span></div>
+                </div>
+                <div style="margin-bottom:12px">
+                    <label style="color:var(--text2);font-size:12px;display:block;margin-bottom:4px">Размер шрифта
+                        интерфейса</label>
+                    <select id="uiFontSize"
+                        style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:8px;font-size:13px">
+                        <option value="12">Мелкий (12px)</option>
+                        <option value="13" selected>Стандартный (13px)</option>
+                        <option value="14">Средний (14px)</option>
+                        <option value="15">Крупный (15px)</option>
+                        <option value="16">Большой (16px)</option>
+                    </select>
+                </div>
+                <button class="btn btn-p" style="width:100%" onclick="saveInterfaceSettings()">Применить</button>
+            </div>
+            <!-- Blocked users tab -->
+            <div id="settingsBlocked" style="display:none;padding:16px">
+                <h4 style="font-size:14px;font-weight:600;margin-bottom:12px"><i class="fas fa-arrow-left"
+                        style="cursor:pointer;margin-right:8px"
+                        onclick="closeSettingsTab('settingsBlocked')"></i>Заблокированные</h4>
+                <div id="blockedList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- File preview before send -->
+    <div class="mo" id="moFilePreview">
+        <div class="md" style="max-width:460px;padding:0">
+            <div class="md-h">
+                <h3>Отправка файла</h3><button onclick="cancelFilePreview()"><i class="fas fa-times"></i></button>
+            </div>
+            <div style="padding:12px;text-align:center;background:#111;min-height:120px;display:flex;align-items:center;justify-content:center"
+                id="fpPreviewArea"></div>
+            <div style="padding:12px">
+                <input id="fpCaption" placeholder="Добавить подпись..."
+                    style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:8px">
+                <div style="display:flex;gap:8px">
+                    <button class="btn btn-p" style="flex:1" onclick="confirmFileSend()"><i
+                            class="fas fa-paper-plane"></i> Отправить</button>
+                    <label class="btn btn-g" style="cursor:pointer"><i class="fas fa-sync-alt"></i> Заменить<input
+                            type="file" id="fpReplaceInput" style="display:none"></label>
+                    <button class="btn btn-d" onclick="cancelFilePreview()"><i class="fas fa-trash"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Message context menu (positioned popup) -->
+    <div id="msgCtx" style="position:fixed;z-index:150;display:none">
+        <div style="background:var(--bg1);border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.25);min-width:200px;overflow:hidden;border:1px solid var(--border)"
+            id="msgCtxInner"></div>
+    </div>
+
+    <!-- Delete confirmation (Telegram style) -->
+    <div class="mo" id="moDeleteConfirm">
+        <div class="md" style="max-width:340px;padding:20px 24px">
+            <p style="font-size:15px;font-weight:500;margin-bottom:16px">Удалить это сообщение?</p>
+            <label
+                style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;margin-bottom:20px;color:var(--text)">
+                <input type="checkbox" id="deleteForAll" checked
+                    style="width:20px;height:20px;accent-color:var(--accent)">
+                <span>Также удалить для <span id="deleteForName"></span></span>
+            </label>
+            <div style="display:flex;justify-content:flex-end;gap:16px">
+                <button
+                    style="background:none;border:none;color:var(--text2);font-size:14px;font-weight:600;cursor:pointer;padding:6px 12px"
+                    onclick="closeM('moDeleteConfirm')">Отмена</button>
+                <button
+                    style="background:none;border:none;color:var(--accent);font-size:14px;font-weight:600;cursor:pointer;padding:6px 12px"
+                    id="confirmDeleteBtn">Удалить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Forward modal -->
+    <div class="mo" id="moForward">
+        <div class="md" style="max-width:380px">
+            <div class="md-h">
+                <h3>Переслать</h3><button onclick="closeM('moForward')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b">
+                <input id="fwdSearch" placeholder="Поиск пользователей и групп..." style="margin-bottom:8px">
+                <div id="fwdSelectedBar" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px"></div>
+                <div id="fwdList" style="max-height:250px;overflow-y:auto"></div>
+                <button id="fwdSendBtn" class="btn btn-p" style="width:100%;margin-top:8px;display:none"
+                    onclick="doForwardMulti()"><i class="fas fa-paper-plane"></i> Переслать</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Schedule message modal -->
+    <div class="mo" id="moSchedule">
+        <div class="md" style="max-width:380px">
+            <div class="md-h">
+                <h3>Запланировать сообщение</h3><button onclick="closeM('moSchedule')"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b">
+                <textarea id="schedText" placeholder="Текст сообщения..."
+                    style="height:60px;resize:none;width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;outline:none;margin-bottom:8px"></textarea>
+                <label style="color:var(--text3);font-size:11px">Дата и время отправки</label>
+                <input type="datetime-local" id="schedTime"
+                    style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;outline:none;margin-bottom:8px">
+                <div style="display:flex;gap:8px">
+                    <button class="btn btn-p" style="flex:1" onclick="submitSchedule()"><i class="fas fa-clock"></i>
+                        Запланировать</button>
+                    <button class="btn btn-g" onclick="openScheduledList()"><i class="fas fa-list"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scheduled list modal -->
+    <div class="mo" id="moScheduledList">
+        <div class="md" style="max-width:380px;padding:0" id="scheduledListContent"></div>
+    </div>
+
+    <!-- Group settings modal -->
+    <div class="mo" id="moGroupSettings">
+        <div class="md" style="max-width:380px">
+            <div class="md-h">
+                <h3>Настройки группы</h3><button onclick="closeM('moGroupSettings')"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b">
+                <label style="color:var(--text3);font-size:11px">Название</label>
+                <input id="gsName" placeholder="Название группы">
+                <label style="color:var(--text3);font-size:11px">Описание</label>
+                <textarea id="gsDesc" placeholder="Описание группы..."
+                    style="height:80px;resize:none;width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;outline:none;margin-bottom:10px"></textarea>
+                <button class="btn btn-p" style="width:100%" onclick="saveGroupSettings()">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Invite link modal -->
+    <div class="mo" id="moInvite">
+        <div class="md" style="max-width:380px">
+            <div class="md-h">
+                <h3>Ссылка-приглашение</h3><button onclick="closeM('moInvite')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b">
+                <p style="color:var(--text2);font-size:12px;margin-bottom:8px">Любой с этой ссылкой может присоединиться
+                    к группе</p>
+                <input id="inviteLink" readonly style="background:var(--input-bg);cursor:text;margin-bottom:8px">
+                <div style="display:flex;gap:8px">
+                    <button class="btn btn-p" style="flex:1" onclick="copyInviteLink()"><i class="fas fa-copy"></i>
+                        Копировать</button>
+                    <button class="btn btn-d" onclick="revokeInvite()"><i class="fas fa-sync-alt"></i> Обновить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add member modal -->
+    <div class="mo" id="moAddMember">
+        <div class="md" style="max-width:380px">
+            <div class="md-h">
+                <h3>Добавить участника</h3><button onclick="closeM('moAddMember')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b">
+                <input id="addMemberSearch" placeholder="Поиск пользователей...">
+                <div id="addMemberResults" style="max-height:250px;overflow-y:auto"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global search modal -->
+    <div class="mo" id="moGlobalSearch">
+        <div class="md" style="max-width:420px">
+            <div class="md-h">
+                <h3>Глобальный поиск</h3><button onclick="closeM('moGlobalSearch')"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b">
+                <input id="globalSearchInput" placeholder="Поиск пользователей и групп...">
+                <div id="globalSearchResults" style="max-height:350px;overflow-y:auto;margin-top:8px"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create poll modal -->
+    <div class="mo" id="moPoll">
+        <div class="md" style="max-width:400px">
+            <div class="md-h">
+                <h3>Создать опрос</h3><button onclick="closeM('moPoll')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b">
+                <select id="pollType" onchange="onPollTypeChange()"
+                    style="width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:8px">
+                    <option value="poll">Опрос</option>
+                    <option value="quiz">Викторина</option>
+                </select>
+                <input id="pollQuestion" placeholder="Вопрос">
+                <div id="pollOptions" style="margin:8px 0"></div>
+                <button class="btn btn-g" style="width:100%;margin-bottom:10px" onclick="addPollOption()"><i
+                        class="fas fa-plus"></i> Добавить вариант</button>
+                <div class="perm-row"><span class="perm-label">Анонимное голосование</span>
+                    <label class="perm-toggle"><input type="checkbox" id="pollAnon"><span
+                            class="perm-slider"></span></label>
+                </div>
+                <div class="perm-row"><span class="perm-label">Несколько ответов</span>
+                    <label class="perm-toggle"><input type="checkbox" id="pollMulti"><span
+                            class="perm-slider"></span></label>
+                </div>
+                <button class="btn btn-p" style="width:100%;margin-top:10px" onclick="submitPoll()">Создать</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Member nickname modal -->
+    <div class="mo" id="moNickname">
+        <div class="md" style="max-width:360px">
+            <div class="md-h">
+                <h3>Тег участника</h3><button onclick="closeM('moNickname')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b">
+                <p style="color:var(--text2);font-size:12px;margin-bottom:8px">Пользователь: <span id="nickTarget"
+                        style="color:var(--text);font-weight:600"></span></p>
+                <input id="nickInput" placeholder="Введите тег...">
+                <button class="btn btn-p" style="width:100%" id="nickSave">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shared media modal -->
+    <div class="mo" id="moSharedMedia">
+        <div class="md" style="max-width:420px;padding:0" id="sharedMediaContent"></div>
+    </div>
+
+    <!-- Member context menu (positioned popup) -->
+    <div id="memberCtx" style="position:fixed;z-index:150;display:none">
+        <div style="background:var(--bg1);border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.25);min-width:220px;overflow:hidden;border:1px solid var(--border)"
+            id="memberCtxInner"></div>
+    </div>
+
+    <!-- Admin permissions modal -->
+    <div class="mo" id="moAdminPerms">
+        <div class="md" style="max-width:400px">
+            <div class="md-h">
+                <h3>Добавить администратора</h3><button onclick="closeM('moAdminPerms')"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <div class="md-b" id="adminPermsBody"></div>
+        </div>
+    </div>
+
+    <style>
+        /* Toggle switch for permissions */
+        .perm-toggle {
+            position: relative;
+            display: inline-block;
+            width: 42px;
+            height: 24px;
+            flex-shrink: 0
+        }
+
+        .perm-toggle input {
+            opacity: 0;
+            width: 0;
+            height: 0
+        }
+
+        .perm-slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background: var(--bg3);
+            border-radius: 24px;
+            transition: .2s
+        }
+
+        .perm-slider:before {
+            content: '';
+            position: absolute;
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background: #fff;
+            border-radius: 50%;
+            transition: .2s
+        }
+
+        .perm-toggle input:checked+.perm-slider {
+            background: var(--accent)
+        }
+
+        .perm-toggle input:checked+.perm-slider:before {
+            transform: translateX(18px)
+        }
+
+        /* Permission rows — aligned grid */
+        .perm-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border);
+            gap: 12px
+        }
+
+        .perm-row:last-child {
+            border-bottom: none
+        }
+
+        .perm-label {
+            font-size: 13px;
+            flex: 1;
+            min-width: 0
+        }
+
+        .perm-row.perm-sub {
+            padding-left: 16px
+        }
+
+        .perm-sub-cb {
+            width: 20px;
+            height: 20px;
+            accent-color: var(--accent);
+            cursor: pointer;
+            flex-shrink: 0
+        }
+
+        /* Reactions */
+        .msg-reactions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 4px
+        }
+
+        .reaction-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            cursor: pointer;
+            background: var(--bg3);
+            transition: .15s;
+            border: 1px solid transparent
+        }
+
+        .reaction-badge:hover {
+            background: var(--bg2)
+        }
+
+        .reaction-badge.own {
+            border-color: var(--accent);
+            background: rgba(94, 181, 247, .15)
+        }
+
+        /* Mentions */
+        .mention {
+            color: var(--accent);
+            font-weight: 600;
+            cursor: pointer
+        }
+
+        .mention:hover {
+            text-decoration: underline
+        }
+
+        .mention-all {
+            color: #43a047
+        }
+
+        /* Polls */
+        .poll-widget {
+            min-width: 220px;
+            max-width: 300px
+        }
+
+        .poll-option {
+            position: relative;
+            padding: 8px 12px;
+            border-radius: 8px;
+            margin-bottom: 4px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            transition: .15s
+        }
+
+        .poll-option:not(.voted):hover {
+            background: var(--bg2)
+        }
+
+        .poll-bar {
+            position: absolute;
+            inset: 0;
+            border-radius: 8px;
+            transition: width .4s ease
+        }
+
+        .poll-opt-text {
+            position: relative;
+            font-size: 13px;
+            z-index: 1
+        }
+
+        .poll-opt-pct {
+            position: relative;
+            font-size: 12px;
+            color: var(--text2);
+            z-index: 1;
+            float: right;
+            font-weight: 600
+        }
+
+        /* Pinned bar */
+        .pinned-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 12px;
+            background: var(--header-bg);
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            z-index: 2;
+            min-height: 36px
+        }
+
+        .pinned-icon {
+            color: var(--accent);
+            font-size: 14px;
+            flex-shrink: 0
+        }
+
+        .pinned-content {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden
+        }
+
+        .pinned-label {
+            font-size: 11px;
+            color: var(--accent);
+            font-weight: 600
+        }
+
+        .pinned-text {
+            font-size: 12px;
+            color: var(--text2);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis
+        }
+
+        .pinned-close {
+            background: none;
+            border: none;
+            color: var(--text3);
+            cursor: pointer;
+            font-size: 14px;
+            padding: 4px;
+            flex-shrink: 0
+        }
+
+        .pinned-close:hover {
+            color: var(--text)
+        }
+
+        /* Mention autocomplete */
+        #mentionList {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            right: 0;
+            background: var(--bg1);
+            border: 1px solid var(--border);
+            border-radius: 10px 10px 0 0;
+            max-height: 240px;
+            overflow-y: auto;
+            z-index: 50;
+            box-shadow: 0 -4px 16px rgba(0, 0, 0, .15);
+            display: none
+        }
+
+        #mentionList::-webkit-scrollbar {
+            width: 4px
+        }
+
+        #mentionList::-webkit-scrollbar-thumb {
+            background: var(--bg3);
+            border-radius: 2px
+        }
+
+        .mention-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 14px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background .1s
+        }
+
+        .mention-item:hover,
+        .mention-item.active {
+            background: var(--bg2)
+        }
+
+        .mention-av {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--bg3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            overflow: hidden
+        }
+
+        .mention-av img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover
+        }
+
+        .mention-info {
+            flex: 1;
+            min-width: 0
+        }
+
+        .mention-name {
+            font-size: 13px;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis
+        }
+
+        .mention-sub {
+            font-size: 11px;
+            color: var(--text3)
+        }
+
+        /* Edit bar */
+        .edit-bar {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: var(--header-bg);
+            border-bottom: 1px solid var(--border)
+        }
+
+        .edited-label {
+            font-size: 10px;
+            color: var(--text3);
+            font-style: italic;
+            margin-right: 4px
+        }
+
+        /* Search bar */
+        .search-bar {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: var(--header-bg);
+            border-bottom: 1px solid var(--border)
+        }
+
+        .search-results-list {
+            max-height: 0;
+            overflow-y: auto;
+            background: var(--bg1);
+            z-index: 3;
+            transition: max-height .2s
+        }
+
+        .search-results-list:not(:empty) {
+            max-height: 240px;
+            border-bottom: 1px solid var(--border)
+        }
+
+        .search-results-list::-webkit-scrollbar {
+            width: 4px
+        }
+
+        .search-results-list::-webkit-scrollbar-thumb {
+            background: var(--bg3);
+            border-radius: 2px
+        }
+
+        .search-result-item {
+            padding: 8px 14px;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border);
+            transition: background .1s
+        }
+
+        .search-result-item:hover {
+            background: var(--bg2)
+        }
+
+        .search-result-item:last-child {
+            border-bottom: none
+        }
+
+        /* Typing indicator */
+        .typing-text {
+            color: var(--accent);
+            font-size: 12px;
+            animation: typingPulse 1.5s infinite
+        }
+
+        @keyframes typingPulse {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: .5
+            }
+        }
+
+        /* Voice recording */
+        .voice-recording-bar {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            background: var(--header-bg);
+            border-top: 1px solid var(--border);
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 10
+        }
+
+        .voice-recording-bar.active {
+            display: flex
+        }
+
+        .voice-rec-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #e53935;
+            animation: recPulse 1s infinite
+        }
+
+        @keyframes recPulse {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: .3
+            }
+        }
+
+        .voice-rec-timer {
+            font-size: 14px;
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+            min-width: 40px
+        }
+
+        .voice-rec-wave {
+            flex: 1;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            overflow: hidden
+        }
+
+        .voice-rec-wave .bar {
+            width: 3px;
+            background: var(--accent);
+            border-radius: 2px;
+            transition: height .1s
+        }
+
+        .voice-msg {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 180px
+        }
+
+        .voice-msg button {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: none;
+            background: var(--accent);
+            color: #fff;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0
+        }
+
+        .voice-msg .voice-wave {
+            flex: 1;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            gap: 1px
+        }
+
+        .voice-msg .voice-wave .bar {
+            width: 2px;
+            background: var(--accent);
+            border-radius: 1px;
+            opacity: .6
+        }
+
+        .voice-msg .voice-dur {
+            font-size: 11px;
+            color: var(--text3);
+            min-width: 32px;
+            text-align: right
+        }
+
+        #voiceBtn.recording {
+            color: #e53935 !important;
+            animation: recPulse 1s infinite
+        }
+
+        /* Multi-select mode */
+        .msg.selectable .bubble {
+            cursor: pointer
+        }
+
+        .msg.selected .bubble {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+            border-radius: 12px
+        }
+
+        .msg.selectable::before {
+            content: '';
+            width: 22px;
+            height: 22px;
+            border: 2px solid var(--text3);
+            border-radius: 50%;
+            flex-shrink: 0;
+            align-self: center;
+            margin-right: 6px;
+            transition: .15s
+        }
+
+        .msg.selected::before {
+            background: var(--accent);
+            border-color: var(--accent);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'/%3E%3C/svg%3E");
+            background-size: 14px;
+            background-position: center;
+            background-repeat: no-repeat
+        }
+
+        .select-toolbar {
+            display: none;
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--header-bg);
+            border-top: 1px solid var(--border);
+            padding: 10px 16px;
+            align-items: center;
+            gap: 12px;
+            z-index: 20
+        }
+
+        .select-toolbar.active {
+            display: flex
+        }
+
+        .select-toolbar .sel-count {
+            font-size: 13px;
+            color: var(--text);
+            font-weight: 600;
+            flex: 1
+        }
+
+        .select-toolbar button {
+            background: none;
+            border: none;
+            color: var(--text2);
+            font-size: 18px;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 8px;
+            transition: .15s
+        }
+
+        .select-toolbar button:hover {
+            background: var(--bg3);
+            color: var(--accent)
+        }
+
+        /* Drag & drop overlay */
+        .drop-overlay {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(94, 181, 247, .12);
+            border: 3px dashed var(--accent);
+            border-radius: 12px;
+            z-index: 30;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none
+        }
+
+        .drop-overlay.active {
+            display: flex
+        }
+
+        .drop-overlay-inner {
+            text-align: center;
+            color: var(--accent);
+            font-size: 16px;
+            font-weight: 600
+        }
+
+        .drop-overlay-inner i {
+            font-size: 48px;
+            display: block;
+            margin-bottom: 12px;
+            opacity: .7
+        }
+    </style>
+
+    <script src="/static/js/call.js"></script>
+    <script src="/static/js/chat.js"></script>
+    <script src="/static/js/story-editor.js"></script>
+</body>
+
+</html>
